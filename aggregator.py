@@ -1,4 +1,5 @@
 import asyncio
+from collections import OrderedDict
 import re
 import time
 from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
@@ -21,6 +22,12 @@ BANG_MAP = {
     "!ddg": "web",
     "!all": "all",
 }
+
+# Short-lived, RAM-only LRU cache (privacy-safe: no disk writes, no user data)
+CACHE_TTL_SECONDS = 300
+CACHE_MAX_ENTRIES = 200
+ENGINE_TIMEOUT_SECONDS = 4.5
+_search_cache: OrderedDict[tuple[str, str], tuple[float, dict]] = OrderedDict()
 
 
 def parse_bang(raw_query: str, default_category: str = "all") -> tuple[str, str, str | None]:
@@ -58,16 +65,51 @@ def normalize_url(url: str) -> str:
     return f"{host}{path}"
 
 
+async def _run_with_timeout(coro, timeout: float = ENGINE_TIMEOUT_SECONDS):
+    try:
+        return await asyncio.wait_for(coro, timeout=timeout)
+    except Exception:
+        return []
+
+
+def _get_cached(cache_key: tuple[str, str]) -> dict | None:
+    entry = _search_cache.get(cache_key)
+    if not entry:
+        return None
+    expires_at, payload = entry
+    if time.monotonic() > expires_at:
+        _search_cache.pop(cache_key, None)
+        return None
+    _search_cache.move_to_end(cache_key)
+    return payload
+
+
+def _set_cached(cache_key: tuple[str, str], payload: dict) -> None:
+    _search_cache[cache_key] = (time.monotonic() + CACHE_TTL_SECONDS, payload)
+    _search_cache.move_to_end(cache_key)
+    while len(_search_cache) > CACHE_MAX_ENTRIES:
+        _search_cache.popitem(last=False)
+
+
 async def aggregate_search(query: str, category: str = "all") -> dict:
     start = time.perf_counter()
+    cache_key = (query.strip().lower(), category)
+
+    cached = _get_cached(cache_key)
+    if cached is not None:
+        return {
+            **cached,
+            "elapsed": round(time.perf_counter() - start, 3),
+            "cached": True,
+        }
 
     tasks = []
     if category in ("all", "web"):
-        tasks.append(search_ddg(query, limit=10))
+        tasks.append(_run_with_timeout(search_ddg(query, limit=10)))
     if category in ("all", "wiki"):
-        tasks.append(search_wiki(query, limit=5))
+        tasks.append(_run_with_timeout(search_wiki(query, limit=5)))
     if category in ("all", "code"):
-        tasks.append(search_github(query, limit=6))
+        tasks.append(_run_with_timeout(search_github(query, limit=6)))
 
     batches = await asyncio.gather(*tasks, return_exceptions=True)
 
@@ -113,9 +155,15 @@ async def aggregate_search(query: str, category: str = "all") -> dict:
     ranked = sorted(merged.values(), key=lambda x: x["score"], reverse=True)
     elapsed = round(time.perf_counter() - start, 2)
 
-    return {
+    response = {
         "results": ranked,
         "count": len(ranked),
         "elapsed": elapsed,
         "engine_counts": engine_counts,
+        "cached": False,
     }
+
+    if ranked:
+        _set_cached(cache_key, response)
+
+    return response
