@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>{% if query %}{{ query }} — {% endif %}PrivSearch | Private Meta-Search</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-cyan-500/30">
+
+  {% if not query %}
+  <!-- Home View -->
+  <main class="flex-1 flex flex-col items-center justify-center px-4 py-12">
+    <div class="w-full max-w-2xl text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-medium mb-6">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Zero Tracking • No Logs • Tracker-Free Links
+      </div>
+
+      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400 bg-clip-text text-transparent mb-3">
+        PrivSearch
+      </h1>
+      <p class="text-slate-400 text-sm sm:text-base mb-8">
+        Private Meta-Search Engine aggregating DuckDuckGo, Wikipedia &amp; GitHub asynchronously.
+      </p>
+
+      <form action="/" method="get" class="w-full">
+        <div class="flex items-center bg-slate-900 border border-slate-700 focus-within:border-cyan-400 rounded-2xl p-2 shadow-xl shadow-cyan-950/20 transition">
+          <input
+            type="text"
+            name="q"
+            placeholder="Search privately... (try !gh fastapi or !w ai)"
+            autocomplete="off"
+            autofocus
+            required
+            class="flex-1 bg-transparent px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none text-base"
+          />
+          <input type="hidden" name="category" value="{{ category }}" />
+          <button
+            type="submit"
+            class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold text-sm transition cursor-pointer"
+          >
+            Search
+          </button>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-2 mt-5 text-xs">
+          {% for cat, label in [('all', 'All Engines'), ('web', 'Web'), ('wiki', 'Wikipedia'), ('code', 'GitHub Code')] %}
+          <a href="/?category={{ cat }}"
+             class="px-3.5 py-1.5 rounded-full border transition {% if category == cat %}bg-cyan-500/20 border-cyan-400 text-cyan-300{% else %}bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-600{% endif %}">
+            {{ label }}
+          </a>
+          {% endfor %}
+        </div>
+
+        <div class="flex flex-wrap justify-center items-center gap-2 mt-4 text-[11px] text-slate-500">
+          <span>Bang Shortcuts:</span>
+          <code class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-cyan-400">!w</code> Wikipedia
+          <code class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-purple-400">!gh</code> GitHub
+          <code class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-orange-400">!web</code> Web
+        </div>
+      </form>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-10 text-left text-xs text-slate-400">
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80">
+          <div class="text-slate-200 font-semibold mb-1">🛡️ Privacy First</div>
+          Strips UTM &amp; ad trackers and blocks referrer headers on every click.
+        </div>
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80">
+          <div class="text-slate-200 font-semibold mb-1">⚡ Async &amp; Bangs</div>
+          Queries multiple sources concurrently with instant <code class="text-cyan-400">!gh</code> / <code class="text-cyan-400">!w</code> shortcuts.
+        </div>
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80">
+          <div class="text-slate-200 font-semibold mb-1">🔌 Open JSON API</div>
+          Programmatic access available at <code class="text-cyan-400">/api/search</code>.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  {% else %}
+  <!-- Results View -->
+  <header class="sticky top-0 z-20 bg-slate-950/90 backdrop-blur border-b border-slate-800 px-4 py-4">
+    <div class="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center gap-4">
+      <a href="/" class="text-2xl font-extrabold bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent shrink-0">
+        PrivSearch
+      </a>
+
+      <form action="/" method="get" class="flex-1 flex items-center bg-slate-900 border border-slate-700 focus-within:border-cyan-400 rounded-xl p-1.5">
+        <input
+          type="text"
+          name="q"
+          value="{{ query }}"
+          autocomplete="off"
+          required
+          class="flex-1 bg-transparent px-3 py-1.5 text-slate-100 focus:outline-none text-sm"
+        />
+        <input type="hidden" name="category" value="{{ category }}" />
+        <button type="submit" class="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">
+          Search
+        </button>
+      </form>
+    </div>
+
+    <div class="max-w-4xl mx-auto flex items-center gap-2 mt-3 text-xs overflow-x-auto">
+      {% for cat, label in [('all', 'All'), ('web', 'Web'), ('wiki', 'Wikipedia'), ('code', 'GitHub')] %}
+      <a href="/?q={{ query | urlencode }}&category={{ cat }}"
+         class="px-3.5 py-1.5 rounded-lg font-medium transition {% if category == cat %}bg-cyan-500/20 text-cyan-300 border border-cyan-500/40{% else %}text-slate-400 hover:bg-slate-900 hover:text-slate-200{% endif %}">
+        {{ label }}
+      </a>
+      {% endfor %}
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+    {% if search_data %}
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 mb-6 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center gap-2">
+        <span>
+          Found <span class="text-slate-200 font-semibold">{{ search_data.count }}</span> results in
+          <span class="text-cyan-400 font-semibold">{{ search_data.elapsed }}s</span>
+        </span>
+        {% if active_bang %}
+        <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono">
+          {{ active_bang }}
+        </span>
+        {% endif %}
+      </div>
+      <div class="flex flex-wrap gap-2">
+        {% for eng, cnt in search_data.engine_counts.items() %}
+        <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
+          {{ eng }}: {{ cnt }}
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if search_data.results %}
+    <div class="space-y-4">
+      {% for item in search_data.results %}
+      <article class="p-4 rounded-xl bg-slate-900/50 border border-slate-800/80 hover:border-slate-700 transition">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="text-xs text-emerald-400/90 truncate">{{ item.domain }}</span>
+          <div class="flex gap-1.5 shrink-0">
+            {% for eng in item.engines %}
+            <span class="text-[11px] px-2 py-0.5 rounded-full font-medium
+              {% if eng == 'DuckDuckGo' or eng == 'Bing Web' %}bg-orange-500/15 text-orange-300 border border-orange-500/30
+              {% elif eng == 'Wikipedia' %}bg-blue-500/15 text-blue-300 border border-blue-500/30
+              {% else %}bg-purple-500/15 text-purple-300 border border-purple-500/30{% endif %}">
+              {{ eng }}
+            </span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer"
+           class="text-base sm:text-lg font-semibold text-cyan-300 hover:text-cyan-200 hover:underline leading-snug block">
+          {{ item.title }}
+        </a>
+
+        {% if item.snippet %}
+        <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">
+          {{ item.snippet }}
+        </p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-16 text-slate-400">
+      <p class="text-lg font-medium text-slate-300 mb-1">No results found for "{{ query }}"</p>
+      <p class="text-sm">Try a different keyword or switch to another tab.</p>
+    </div>
+    {% endif %}
+    {% endif %}
+  </main>
+  {% endif %}
+
+  <footer class="border-t border-slate-900 py-4 text-center text-xs text-slate-500">
+    PrivSearch • Built by Atharv | Student Web Solutions
+  </footer>
+
+</body>
+</html>
